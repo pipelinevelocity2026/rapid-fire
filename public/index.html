@@ -124,7 +124,7 @@ function review(rs){
     const a=S.answers.find(x=>x.round===r&&x.pid===p.id);
     if(!a)return `<div class="rv">${esc(p.av)} <b>${esc(p.name)}</b> <span class="hint">no turn</span></div>`;
     const it=a.items&&a.items.length?a.items.map(i=>`<span class="${!i.ok?"bad":!i.sp?"warn":"ok"}">${esc(i.t)}${!i.ok?" ❌":!i.sp?" ✏️"+(i.fix?" → "+esc(i.fix):""):" ✅"}</span>`).join(", "):`<span>${esc(a.text||"(nothing typed)")}</span>${a.status==="pending"?" ⏳ checking…":""}`;
-    return `<div class="rv">${esc(p.av)} <b>${esc(p.name)}</b> <span class="hint">Name 3 ${esc(a.q)}</span><br>${it} ${a.status==="pending"?"":`<b>(${a.pts} pts)</b>`}${a.verified===false&&a.status==="done"&&a.text?" ⚠️ couldn’t be checked (0 pts)${a.err?` <span class="hint">[${esc(a.err)}]</span>`:""}`:""}</div>`}).join("")+`</div>`).join("");
+    return `<div class="rv">${esc(p.av)} <b>${esc(p.name)}</b> <span class="hint">Name 3 ${esc(a.q)}</span><br>${it} ${a.status==="pending"?"":`<b>(${a.pts} pts)</b>`}${a.verified===false&&a.status==="done"&&a.text?` ⚠️ couldn’t be checked (0 pts)${a.err?` <span class="hint">[${esc(a.err)}]</span>`:""}`:""}</div>`}).join("")+`</div>`).join("");
 }
 function render(){
   if(!S)return;

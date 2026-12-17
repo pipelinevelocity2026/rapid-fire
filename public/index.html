@@ -136,7 +136,7 @@ function render(){
     h+=`<h1>Waiting room</h1><p class="sub">${isHost()?"Share the invite link. Start when everyone has joined.":"Hang tight, the host will start soon."}</p>
     <div class="chips">${S.players.map(p=>`<span class="chip ${p.alive?"":"off"}"><i>${esc(p.av)}</i>${esc(p.name)}</span>`).join("")}</div>
     <div class="card"><b>How it works</b><p class="hint" style="text-align:left">3 rounds. Turns go in the order people joined. Each player gets one question per round and 10 seconds to type 3 answers separated by commas. Each correct answer earns 2 points, a correct answer with a spelling mistake earns 1, wrong answers earn 0, and fast submits get up to +4 bonus. Points are added only after your answers are checked.</p></div>`;
-    if(!S.checker)h+=`<div class="err">⚠️ The server has no ANTHROPIC_API_KEY, so answers can’t earn points.</div>`;
+    if(!S.checker)h+=`<div class="err">⚠️ The server has no GEMINI_API_KEY, so answers can’t earn points.</div>`;
     if(isHost())h+=`<button class="btn alt" id="go">🚀 Start Round 1</button>`;
   }else if(ph==="turn"){
     const i=S.idx,cur=P(S.order[i]),st=stage(),mt=S.order[i]===me.id,nm=cur?esc(cur.name):"Player",L=S.last;

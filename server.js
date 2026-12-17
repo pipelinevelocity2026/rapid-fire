@@ -83,10 +83,11 @@ async function ask(a, given) {
 }
 async function verify(r, a) {
   const given = a.text.split(",").map(s => s.trim()).filter(Boolean).slice(0, 3);
-  let res = null;
+  let res = null, err = "";
   for (let t = 0; t < 3 && !res && KEY && given.length; t++) {
-    try { res = await ask(a, given); } catch (e) { console.error("check failed:", e.message); await new Promise(z => setTimeout(z, 1500)); }
+    try { res = await ask(a, given); } catch (e) { err = String(e.message).slice(0, 160); console.error("check failed:", err); await new Promise(z => setTimeout(z, 1500)); }
   }
+  if (!res) a.err = err;
   let pts = 0, vc = 0;
   const out = [0, 1, 2].map(i => {
     const t = given[i];

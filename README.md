@@ -15,7 +15,7 @@ Scoring per turn: each correct answer is worth 2 points, a correct answer with a
 2. Create a new GitHub repository and upload all these files, keeping the `public` folder.
 3. On https://render.com choose New > Web Service, connect that repository.
 4. Use these settings: Runtime Node, Build Command `npm install`, Start Command `npm start`.
-5. Under Environment, add `GEMINI_API_KEY` with your key. Optional: `MODEL` (default `gemini-2.5-flash-lite`).
+5. Under Environment, add `GEMINI_API_KEY` with your key. Optional: `MODEL` (default `gemini-3.5-flash-lite`).
 6. Deploy. Open the Render URL, create a room, and send the room link (it ends with `#` and 5 letters) to your team.
 
 ## Notes

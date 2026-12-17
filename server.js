@@ -8,7 +8,7 @@ try { // minimal .env loader (local use); real env vars win
   }
 } catch (e) {}
 const KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.MODEL || "gemini-2.5-flash-lite";
+const MODEL = process.env.MODEL || "gemini-3.5-flash-lite";
 const TURN = 10, READY = 3;
 const ROUNDS = [
   ["animals that live in the ocean","countries in Africa","fruits that are red","things you find in a kitchen","planets in our solar system","famous rivers","sports played with a ball","pizza toppings","pets people keep at home","capital cities in Europe","musical instruments","vegetables that grow underground","Indian cities","superheroes","things you wear on your feet","animals found on a farm","things in a classroom","colours of the Indian flag or rainbow","days or months of the year","things that grow on trees","cold drinks","dog or cat breeds","things in a bedroom","festivals celebrated in India"],
@@ -71,7 +71,7 @@ async function ask(a, given) {
     headers: { "content-type": "application/json", "x-goog-api-key": KEY },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: 300, temperature: 0, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } }
+      generationConfig: { maxOutputTokens: 1024, temperature: 0, responseMimeType: "application/json" }
     })
   });
   const j = await res.json();

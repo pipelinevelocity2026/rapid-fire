@@ -81,7 +81,7 @@ const stage=()=>{const n=now();return n<S.tStart?"r":n<S.tEnd?"l":"t"};
 
 function home(){
   const has=!!code;
-  app.innerHTML=`<div class="brand"><h1>Rapid Fire Friday</h1></div><p class="sub">Three rounds, ten seconds a turn, one question for each of you.</p>
+  app.innerHTML=`<div class="brand"><h1>Rapid Fire Friday</h1></div><p class="sub">Three rounds, ten seconds a turn, one shared question for everyone.</p>
   <div class="card"><label>Your name</label><input type="text" id="nm" maxlength="16" placeholder="e.g. Shru" value="${esc(me.name)}">
   <label>Pick your avatar</label><div class="avs">${AVS.map(a=>`<div class="av ${a===me.av?"sel":""}" data-a="${a}">${a}</div>`).join("")}</div>
   ${has?`<button class="btn" id="join">Join room ${esc(code)}</button>`:`<button class="btn" id="create">🎉 Create a room</button>
@@ -130,23 +130,24 @@ function render(){
   if(!S)return;
   const ael=$("ans"),keep=ael?ael.value:null;
   const ph=S.phase,n=S.players.filter(p=>p.alive).length;
-  lastKey=ph+"|"+S.idx+"|"+(ph==="turn"?stage():"");
+  lastKey=ph+"|"+S.round+"|"+(ph==="play"?stage():"");
   let h=`<div class="bar"><span class="pill">Room ${esc(code)}</span><span class="pill">${n} online</span><button class="pill" id="cp">🔗 Copy invite</button></div>`;
   if(ph==="lobby"){
     h+=`<h1>Waiting room</h1><p class="sub">${isHost()?"Share the invite link. Start when everyone has joined.":"Hang tight, the host will start soon."}</p>
     <div class="chips">${S.players.map(p=>`<span class="chip ${p.alive?"":"off"}"><i>${esc(p.av)}</i>${esc(p.name)}</span>`).join("")}</div>
-    <div class="card"><b>How it works</b><p class="hint" style="text-align:left">3 rounds. Turns go in the order people joined. Each player gets one question per round and 10 seconds to type 3 answers separated by commas. Each correct answer earns 2 points, a correct answer with a spelling mistake earns 1, wrong answers earn 0, and fast submits get up to +4 bonus. Points are added only after your answers are checked.</p></div>`;
+    <div class="card"><b>How it works</b><p class="hint" style="text-align:left">3 rounds. Everyone gets the same question at the same time, with one shared 10-second timer, to type 3 answers separated by commas. Each correct answer earns 2 points, a correct answer with a spelling mistake earns 1, wrong answers earn 0, and fast submits get up to +4 bonus. Points are added once answers are checked. The final leaderboard appears after all 3 rounds.</p></div>`;
     if(!S.checker)h+=`<div class="err">⚠️ The server has no GEMINI_API_KEY, so answers can’t earn points.</div>`;
     if(isHost())h+=`<button class="btn alt" id="go">🚀 Start Round 1</button>`;
-  }else if(ph==="turn"){
-    const i=S.idx,cur=P(S.order[i]),st=stage(),mt=S.order[i]===me.id,nm=cur?esc(cur.name):"Player",L=S.last;
-    h+=`<div class="hint">${TITLES[S.round-1]} · Round ${S.round}/3 · Turn ${i+1} of ${S.order.length}</div>`;
-    h+=`<div class="strip">${S.order.map((id,j)=>{const p=P(id);return `<span class="${j===i?"cur":j<i?"past":""}">${p?esc(p.av):"👤"}</span>`}).join("")}</div>`;
-    if(L)h+=`<div class="toast">${esc(L.av)} ${esc(L.n)} ${L.p>0?"submitted ✍️ (being checked)":L.p<0?"was skipped (offline)":"ran out of time ⏰"}</div>`;
-    if(st==="r")h+=`${ring(cur)}<h2>${mt?"You're up! Get ready…":"Next up: "+nm}</h2>`;
-    else{h+=`<div class="hint">${mt?"Your turn!":nm+" is answering…"}</div><div class="q">Name 3 ${esc(S.q)}</div>${ring(cur)}`;
-      if(mt)h+=`<input type="text" class="ans" id="ans" autocomplete="off" autocapitalize="words" placeholder="answer one, answer two, answer three"><button class="tap" id="tap">✅ Submit</button><p class="hint">Type 3 answers separated by commas. Spelling counts!</p>`}
-    if(isHost())h+=`<button class="btn ghost" id="skip" style="margin-top:14px">⏭ Skip this turn</button>`;
+  }else if(ph==="play"){
+    const st=stage(),inRound=S.order.includes(me.id),done=S.submitted.includes(me.id);
+    h+=`<div class="hint">${TITLES[S.round-1]} · Round ${S.round}/3 · everyone answers together</div>`;
+    h+=`<div class="strip">${S.order.map(id=>{const p=P(id);return `<span class="${S.submitted.includes(id)?"cur":""}">${p?esc(p.av):"👤"}</span>`}).join("")}</div><div class="hint">${S.submitted.length}/${S.order.length} submitted</div>`;
+    if(st==="r")h+=`${ring(null)}<h2>Get ready…</h2>`;
+    else{h+=`<div class="q">Name 3 ${esc(S.q)}</div>${ring(null)}`;
+      if(!inRound)h+=`<p class="hint">You joined after this round started. You'll play the next one!</p>`;
+      else if(done)h+=`<div class="toast">✅ Submitted! Waiting for the timer / other players…</div>`;
+      else h+=`<input type="text" class="ans" id="ans" autocomplete="off" autocapitalize="words" placeholder="answer one, answer two, answer three"><button class="tap" id="tap">✅ Submit</button><p class="hint">Type 3 answers separated by commas. Spelling counts!</p>`}
+    if(isHost())h+=`<button class="btn ghost" id="skip" style="margin-top:14px">⏭ End round now</button>`;
   }else if(ph==="roundend"){
     const k=S.round-1,w=[...S.players].sort((a,b)=>b.r[k]-a.r[k])[0];
     h+=`<div class="big">🎉</div><h1>Round ${S.round} complete!</h1>${w?`<p class="sub">Round winner: ${esc(w.av)} <b>${esc(w.name)}</b> (${w.r[k]} pts)</p>`:""}`;
@@ -161,7 +162,7 @@ function render(){
   }
   if(ph!=="final")h+=`<div class="card" style="margin-top:14px"><b>Leaderboard</b>${board(ph==="roundend"||ph==="podium")}</div>`;
   app.innerHTML=h;
-  const ni=$("ans");if(ni){if(keep!==null)ni.value=keep;ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length);ni.onkeydown=e=>{if(e.key==="Enter")submit()}}
+  const ni=$("ans");if(ni){if(keep!==null)ni.value=keep;if(keep!==null||stage()==="l"){ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length)}ni.onkeydown=e=>{if(e.key==="Enter")submit()}}
   $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("cp").textContent="✅ Copied!"}catch(e){prompt("Copy this invite link:",location.href)}};
   if($("go"))$("go").onclick=()=>api("start");
   if($("skip"))$("skip").onclick=()=>api("skip");
@@ -173,18 +174,18 @@ function render(){
   tick();
 }
 function submit(){
-  if(!S||S.phase!=="turn"||S.order[S.idx]!==me.id)return;
-  const key=S.round+"-"+S.idx;if(sub===key)return;sub=key;
+  if(!S||S.phase!=="play"||!S.order.includes(me.id)||S.submitted.includes(me.id))return;
+  const key=S.round+"-"+code;if(sub===key)return;sub=key;
   const el=$("ans");api("submit",{text:el?el.value:""});
 }
 function tick(){
-  if(!S||S.phase!=="turn")return;
+  if(!S||S.phase!=="play")return;
   const n=now(),st=stage();
-  if(S.phase+"|"+S.idx+"|"+st!==lastKey&&st!=="t"){render();return}
+  if(S.phase+"|"+S.round+"|"+st!==lastKey&&st!=="t"){render();return}
   const t=$("tm");if(t)t.textContent=st==="r"?Math.ceil((S.tStart-n)/1000):Math.max(0,Math.ceil((S.tEnd-n)/1000));
   const rf=$("rf");if(rf){const lv=st==="l",f=lv?(S.tEnd-n)/10000:(S.tStart-n)/3000,hot=lv&&S.tEnd-n<=3000;rf.style.width=(Math.max(0,Math.min(1,f))*100)+"%";rf.parentNode.classList.toggle("hot",hot);rf.parentNode.classList.toggle("ready",!lv);if(t)t.classList.toggle("hot",hot)}
   const b=$("tap");if(b)b.textContent="✅ Submit · up to +"+Math.max(1,Math.ceil((S.tEnd-n)/1000));
-  if(st==="t"&&S.order[S.idx]===me.id)submit();
+  if(st==="t")submit(); // timer ran out: auto-submit whatever is typed
 }
 setInterval(tick,250);
 home();route();

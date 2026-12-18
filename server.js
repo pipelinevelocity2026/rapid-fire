@@ -20,48 +20,52 @@ const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j
 const reply = (res, code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
 
 function view(r) {
-  const showCur = r.phase !== "turn";
+  const showCur = r.phase !== "play";
   return {
-    now: Date.now(), code: r.code, host: r.host, phase: r.phase, round: r.round, order: r.order, idx: r.idx,
-    q: r.qs[r.idx] || "", tStart: r.tStart, tEnd: r.tEnd, last: r.last, checker: !!KEY,
+    now: Date.now(), code: r.code, host: r.host, phase: r.phase, round: r.round, order: r.order,
+    q: r.q || "", tStart: r.tStart, tEnd: r.tEnd, checker: !!KEY,
+    submitted: r.order.filter(id => r.answers[r.round + "_" + id]),
     players: Object.values(r.players).map(p => ({ id: p.id, name: p.name, av: p.av, score: p.score, r: p.r, joined: p.joined, alive: p.conns > 0 })),
     answers: Object.values(r.answers).filter(a => a.round < r.round || showCur)
   };
 }
 function push(r) { r.active = Date.now(); const d = `data: ${JSON.stringify(view(r))}\n\n`; for (const c of r.clients) c.write(d); }
-const alive = (r, id) => r.players[id] && r.players[id].conns > 0;
 
+// Every connected player gets the SAME question at the same time, with one shared timer.
 function startRound(r) {
   const n = r.round + 1;
   const ord = Object.values(r.players).filter(p => p.conns > 0).sort((a, b) => a.joined - b.joined).map(p => p.id);
   if (!ord.length || n > 3) return;
-  const pool = shuf(ROUNDS[n - 1]);
-  Object.assign(r, { phase: "turn", round: n, order: ord, qs: ord.map((_, i) => pool[i % pool.length]), idx: 0, last: null });
-  beginTurn(r);
-}
-function beginTurn(r) {
-  clearTimeout(r.t1); clearTimeout(r.t2);
+  const pool = ROUNDS[n - 1];
+  Object.assign(r, { phase: "play", round: n, order: ord, q: pool[Math.floor(Math.random() * pool.length)] });
+  clearTimeout(r.t2);
   r.tStart = Date.now() + READY * 1000; r.tEnd = r.tStart + TURN * 1000;
-  const i = r.idx, id = r.order[i];
-  r.t1 = setTimeout(() => { if (r.phase === "turn" && r.idx === i && !alive(r, id)) next(r, { p: -1, pid: id }); }, READY * 1000 + 200);
-  r.t2 = setTimeout(() => { if (r.phase === "turn" && r.idx === i) next(r, { p: 0, pid: id }); }, (READY + TURN) * 1000 + 1500);
+  r.t2 = setTimeout(() => endRound(r, n), (READY + TURN) * 1000 + 1500);
   push(r);
 }
-function next(r, last) {
-  const p = r.players[last.pid];
-  r.last = { n: p ? p.name : "Player", av: p ? p.av : "👤", p: last.p };
-  r.idx++;
-  if (r.idx >= r.order.length) { clearTimeout(r.t1); clearTimeout(r.t2); r.phase = r.round >= 3 ? "final" : "roundend"; push(r); }
-  else beginTurn(r);
+function endRound(r, n) {
+  if (r.phase !== "play" || r.round !== n) return;
+  clearTimeout(r.t2);
+  for (const id of r.order) { // players who never answered get zero
+    const k = r.round + "_" + id;
+    if (!r.answers[k]) r.answers[k] = { pid: id, round: r.round, q: r.q, text: "", base: 0, pts: 0, status: "done", items: [] };
+  }
+  r.phase = r.round >= 3 ? "final" : "roundend";
+  checkFinal(r);
+  push(r);
+}
+// After the last round, show the final leaderboard as soon as every answer has been checked.
+function checkFinal(r) {
+  if (r.phase === "final" && !Object.values(r.answers).some(a => a.status === "pending")) r.phase = "podium";
 }
 function submit(r, id, text) {
-  const now = Date.now();
-  if (r.phase !== "turn" || r.order[r.idx] !== id || now < r.tStart || now > r.tEnd + 1500) return;
+  const now = Date.now(), k = r.round + "_" + id;
+  if (r.phase !== "play" || !r.order.includes(id) || r.answers[k] || now < r.tStart || now > r.tEnd + 1500) return;
   text = String(text || "").trim().slice(0, 200);
   const base = text ? (now < r.tEnd ? Math.max(1, Math.ceil((r.tEnd - now) / 1000)) : 1) : 0;
-  const a = { pid: id, round: r.round, q: r.qs[r.idx], text, base, pts: 0, status: text ? "pending" : "done", items: [] };
-  r.answers[r.round + "_" + id] = a;
-  next(r, { p: base, pid: id });
+  const a = { pid: id, round: r.round, q: r.q, text, base, pts: 0, status: text ? "pending" : "done", items: [] };
+  r.answers[k] = a;
+  if (r.order.every(i => r.answers[r.round + "_" + i])) endRound(r, r.round); else push(r);
   if (text) verify(r, a);
 }
 async function ask(a, given) {
@@ -101,6 +105,7 @@ async function verify(r, a) {
   a.items = res ? out : []; a.verified = !!res; a.status = "done";
   const p = r.players[a.pid];
   if (p) { p.score += a.pts; p.r[a.round - 1] += a.pts; }
+  checkFinal(r);
   push(r);
 }
 
@@ -109,7 +114,7 @@ async function api(b) {
   if (b.type === "create") {
     const al = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let code;
     do { code = ""; for (let i = 0; i < 5; i++) code += al[Math.floor(Math.random() * al.length)]; } while (rooms[code]);
-    rooms[code] = { code, host: b.id, phase: "lobby", round: 0, order: [], qs: [], idx: 0, tStart: 0, tEnd: 0, last: null, players: {}, answers: {}, clients: new Set(), active: Date.now() };
+    rooms[code] = { code, host: b.id, phase: "lobby", round: 0, order: [], q: "", tStart: 0, tEnd: 0, players: {}, answers: {}, clients: new Set(), active: Date.now() };
     return { code };
   }
   const r = rooms[String(b.room || "").toUpperCase()];
@@ -124,12 +129,12 @@ async function api(b) {
       Object.assign(r.players[b.id], { name: clean(b.name, 16) || "Player", av: clean(b.av, 4) || "😀" });
       push(r); break;
     case "start": if (host && (r.phase === "lobby" || r.phase === "roundend")) startRound(r); break;
-    case "skip": if (host && r.phase === "turn") next(r, { p: 0, pid: r.order[r.idx] }); break;
+    case "skip": if (host && r.phase === "play") endRound(r, r.round); break;
     case "podium": if (host && r.phase === "final") { r.phase = "podium"; push(r); } break;
     case "again":
       if (host && r.phase === "podium") {
         for (const p of Object.values(r.players)) { p.score = 0; p.r = [0, 0, 0]; }
-        r.answers = {}; r.phase = "lobby"; r.round = 0; r.last = null; push(r);
+        r.answers = {}; r.phase = "lobby"; r.round = 0; push(r);
       } break;
     case "submit": submit(r, b.id, b.text); break;
   }

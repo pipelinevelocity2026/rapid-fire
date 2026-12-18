@@ -161,6 +161,7 @@ function render(){
     h+=myLine();if(isHost())h+=`<button class="btn alt" id="again">🔄 Play again</button>`;
   }
   if(ph!=="final")h+=`<div class="card" style="margin-top:14px"><b>Leaderboard</b>${board(ph==="roundend"||ph==="podium")}</div>`;
+  if(ph==="podium")h+=review();
   app.innerHTML=h;
   const ni=$("ans");if(ni){if(keep!==null)ni.value=keep;if(keep!==null||stage()==="l"){ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length)}ni.onkeydown=e=>{if(e.key==="Enter")submit()}}
   $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("cp").textContent="✅ Copied!"}catch(e){prompt("Copy this invite link:",location.href)}};
